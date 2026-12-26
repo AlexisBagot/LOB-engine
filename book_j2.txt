@@ -1,0 +1,8 @@
+adds        : 12255197
+deletes     : 11821540
+cancels     : 348198
+executes    : 581525
+replaces    : 1741672
+orphans     : 0
+live orders : 0
+total parsed : 862946629 bytes.

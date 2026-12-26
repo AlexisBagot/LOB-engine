@@ -2,19 +2,35 @@
 #include <fcntl.h>
 #include <iostream>
 #include <span>
-#include <stdio.h>
 #include <string>
 #include <string_view>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
-#include "consumer/consumer.hh"
+#include "book/naive_book.hh"
+#include "consumer/type_counter.hh"
 #include "parser/parser.hh"
 #include "utils/utils.hh"
 
+template <MessageConsumer C> static void run(std::span<const std::byte> data, C &consumer) {
+    auto timeBeforeParsing = std::chrono::steady_clock::now();
+    size_t parsedBytes = parse(data, consumer);
+    auto timeAfterParsing = std::chrono::steady_clock::now();
+
+    auto timeTotalParsing =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(timeAfterParsing - timeBeforeParsing)
+            .count();
+
+    consumer.report();
+    std::cout << "total parsed : " << parsedBytes << " bytes.\n";
+    std::cerr << "in " << timeTotalParsing << " nanoseconds.\n";
+}
+
 int main(int argc, char **argv) {
     std::string filename;
+    std::string mode = "count";
+
     if (argc > 1) {
         std::vector<std::string_view> args(argv + 1, argv + argc);
         if (args[0] == "-h") {
@@ -24,6 +40,8 @@ int main(int argc, char **argv) {
         for (size_t i = 0; i < args.size(); i++) {
             if (args[i] == "-f" && i + 1 < args.size()) {
                 filename = args[i + 1];
+            } else if (args[i] == "-m" && i + 1 < args.size()) {
+                mode = args[i + 1];
             }
         }
     } else {
@@ -40,7 +58,11 @@ int main(int argc, char **argv) {
     }
 
     struct stat st;
-    fstat(fd, &st);
+    if (fstat(fd, &st) == -1) {
+        std::cerr << "fstat error\n";
+        close(fd);
+        return 1;
+    }
 
     std::vector<std::byte> buf(st.st_size);
     size_t readDataCounter = 0;
@@ -50,6 +72,7 @@ int main(int argc, char **argv) {
             break;
         else if (sizeRead == -1) {
             std::cerr << "reading error!\n";
+            close(fd);
             return 1;
         }
         readDataCounter += sizeRead;
@@ -65,18 +88,15 @@ int main(int argc, char **argv) {
     std::span<const std::byte> data(buf);
 
     // parsing logic
-    TypeCounter consumer;
-    Parser parser;
-    auto timeBeforeParsing = std::chrono::steady_clock::now();
-    size_t parsedBytes = parser.parse(data, consumer);
-    auto timeAfterParsing = std::chrono::steady_clock::now();
 
-    auto timeTotalParsing =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(timeAfterParsing - timeBeforeParsing)
-            .count();
-
-    // display logic
-    consumer.report();
-    std::cout << "total parsed : " << parsedBytes << " bytes.\n";
-    std::cerr << "in " << timeTotalParsing << " nanoseconds.\n";
+    if (mode == "count") {
+        TypeCounter consumer;
+        run(data, consumer);
+    } else if (mode == "book") {
+        NaiveBook book;
+        run(data, book);
+    } else {
+        std::cerr << "unknown mode: " << mode << "\n";
+        return 1;
+    }
 }
