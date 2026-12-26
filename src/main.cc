@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
     std::span<const std::byte> data(buf);
 
     // parsing logic
-    Consumer consumer;
+    TypeCounter consumer;
     Parser parser;
     auto timeBeforeParsing = std::chrono::steady_clock::now();
     size_t parsedBytes = parser.parse(data, consumer);

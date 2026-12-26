@@ -5,16 +5,12 @@
 #include <span>
 #include <vector>
 
-class Consumer
-{
+class TypeCounter {
 private:
     std::array<uint64_t, 256> messages_codes{};
 
 public:
     void on_message(std::span<const std::byte> data);
     void report() const;
-    const std::array<uint64_t, 256> &codes() const
-    {
-        return messages_codes;
-    }
+    const std::array<uint64_t, 256> &codes() const { return messages_codes; }
 };

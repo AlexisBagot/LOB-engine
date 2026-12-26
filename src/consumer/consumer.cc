@@ -2,11 +2,11 @@
 
 #include <iostream>
 
-void Consumer::on_message(std::span<const std::byte> data) {
+void TypeCounter::on_message(std::span<const std::byte> data) {
     ++messages_codes[std::to_integer<uint8_t>(data[0])];
 }
 
-void Consumer::report() const {
+void TypeCounter::report() const {
     uint64_t totalConsumed = 0;
     for (size_t i = 0; i < 256; i++) {
         if (messages_codes[i] == 0)
